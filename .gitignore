@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+outputs/
+
+# Keep only clean sample images in git; ignore personal/local test images
+images/*
+!images/ceramic_cup.png
+!images/lamborghini_terzo_34.png
+!images/ape_wagmi_turnaround_sheet.png

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hunyuan3D Local Model Viewer</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181b24;
+      --border: #2a2f3d;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --accent: #4f8cff;
+      --viewer-bg: radial-gradient(circle at 50% 35%, #242938 0%, #0f1117 75%);
+    }
+
+    body.light {
+      --bg: #f3f5f8;
+      --panel: #ffffff;
+      --border: #d9dfe8;
+      --text: #161a23;
+      --muted: #5a6578;
+      --accent: #2563eb;
+      --viewer-bg: radial-gradient(circle at 50% 35%, #ffffff 0%, #dde3ec 80%);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(79, 140, 255, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(79, 140, 255, 0.35);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    button, .file-btn {
+      appearance: none;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    button:hover, .file-btn:hover {
+      border-color: var(--accent);
+    }
+
+    button.active {
+      background: rgba(79, 140, 255, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slider-group input[type="range"] {
+      width: 82px;
+      accent-color: var(--accent);
+    }
+
+    main {
+      position: relative;
+      flex: 1;
+      background: var(--viewer-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      --poster-color: transparent;
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 24px;
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      pointer-events: none;
+      transition: border-color 0.2s, background 0.2s, opacity 0.2s;
+    }
+
+    .drop-overlay.hidden {
+      opacity: 0;
+    }
+
+    main.dragover .drop-overlay {
+      opacity: 1 !important;
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.1);
+    }
+
+    .drop-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .drop-sub {
+      font-size: 13px;
+      color: var(--muted);
+      max-width: 420px;
+      line-height: 1.5;
+    }
+
+    .status-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Hunyuan3D Viewer</span>
+      <span class="badge">PBR / GLB</span>
+    </div>
+
+    <div class="controls">
+      <label class="file-btn">
+        Open .glb / .gltf
+        <input id="fileInput" type="file" accept=".glb,.gltf" />
+      </label>
+      <button id="rotateBtn" class="active" type="button">Auto-Rotate</button>
+      <button id="resetBtn" type="button">Reset Camera</button>
+      <button id="themeBtn" type="button">Light Studio</button>
+
+      <label class="slider-group">
+        Exposure
+        <input id="exposureSlider" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+      </label>
+
+      <label class="slider-group">
+        Shadow
+        <input id="shadowSlider" type="range" min="0" max="2" step="0.1" value="1.0" />
+      </label>
+    </div>
+  </header>
+
+  <main id="dropZone">
+    <model-viewer
+      id="viewer"
+      camera-controls
+      touch-action="pan-y"
+      auto-rotate
+      shadow-intensity="1"
+      exposure="1"
+      tone-mapping="neutral"
+      environment-image="neutral"
+      alt="3D Model Preview"
+    ></model-viewer>
+
+    <div id="dropOverlay" class="drop-overlay">
+      <div class="drop-title">Drop a .glb file here</div>
+      <div class="drop-sub">
+        Works offline via <code>file://</code> or with <code>python3 -m http.server</code>.
+        Use <strong>Open .glb / .gltf</strong> above or drag a generated model from
+        <code>outputs/</code> to inspect geometry and PBR textures.
+      </div>
+    </div>
+
+    <div id="statusBar" class="status-bar">No model loaded</div>
+  </main>
+
+  <script>
+    const viewer = document.getElementById("viewer");
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const dropOverlay = document.getElementById("dropOverlay");
+    const statusBar = document.getElementById("statusBar");
+    const rotateBtn = document.getElementById("rotateBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const themeBtn = document.getElementById("themeBtn");
+    const exposureSlider = document.getElementById("exposureSlider");
+    const shadowSlider = document.getElementById("shadowSlider");
+
+    let activeObjectUrl = null;
+
+    function loadModelUrl(url, label) {
+      if (activeObjectUrl && activeObjectUrl !== url) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+      if (url.startsWith("blob:")) {
+        activeObjectUrl = url;
+      }
+      viewer.src = url;
+      dropOverlay.classList.add("hidden");
+      statusBar.textContent = "Loaded: " + label;
+    }
+
+    function loadFile(file) {
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (!lower.endsWith(".glb") && !lower.endsWith(".gltf")) {
+        statusBar.textContent = "Unsupported file: please choose a .glb or .gltf file.";
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const sizeKb = (file.size / 1024).toFixed(1);
+      loadModelUrl(url, `${file.name} (${sizeKb} KB)`);
+    }
+
+    fileInput.addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      loadFile(file);
+    });
+
+    dropZone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragover");
+    });
+
+    dropZone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropZone.classList.remove("dragover");
+      const file = event.dataTransfer.files[0];
+      loadFile(file);
+    });
+
+    rotateBtn.addEventListener("click", () => {
+      const enabled = viewer.hasAttribute("auto-rotate");
+      if (enabled) {
+        viewer.removeAttribute("auto-rotate");
+        rotateBtn.classList.remove("active");
+      } else {
+        viewer.setAttribute("auto-rotate", "");
+        rotateBtn.classList.add("active");
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      viewer.cameraOrbit = "auto auto auto";
+      viewer.fieldOfView = "auto";
+      viewer.resetTurntableRotation();
+    });
+
+    themeBtn.addEventListener("click", () => {
+      const isLight = document.body.classList.toggle("light");
+      themeBtn.textContent = isLight ? "Dark Studio" : "Light Studio";
+    });
+
+    exposureSlider.addEventListener("input", () => {
+      viewer.exposure = parseFloat(exposureSlider.value);
+    });
+
+    shadowSlider.addEventListener("input", () => {
+      viewer.shadowIntensity = parseFloat(shadowSlider.value);
+    });
+
+    viewer.addEventListener("error", (event) => {
+      statusBar.textContent = "Error loading model (check console or file format).";
+      console.error(event);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const modelParam = params.get("model");
+    if (modelParam) {
+      loadModelUrl(modelParam, modelParam);
+    }
+  </script>
+</body>
+</html>
