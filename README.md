@@ -1,6 +1,6 @@
 # Img-3D Studio — Free Image-to-3D Toolkit (`TRELLIS.2-4B` + `Hunyuan3D-2mv / Paint 2.1`)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dtechie1/Img-3D/blob/main/Colab_GPU_Worker.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dtechie1/IMG-3D-by-DTECHIE/blob/main/Colab_GPU_Worker.ipynb)
 
 Convert single 3/4 images or 4-view turnaround sheets into high-detail PBR 3D meshes (`.glb`, `.obj`, `.ply`, `.stl`) using a **Local Web Studio** (`http://127.0.0.1:8787`) backed by a unified **Google Colab GPU Worker** (`A100` / `L4` / `T4`) or free Hugging Face Spaces—no paid 3D API or local GPU required.
 
