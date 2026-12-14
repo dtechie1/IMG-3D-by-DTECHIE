@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Img-3D Web Studio</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   <style>
     :root {
@@ -25,7 +28,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Google Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       height: 100vh;
@@ -34,6 +37,7 @@
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
     }
+    button, input, select { font-family: inherit; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
@@ -66,6 +70,27 @@
       object-fit: contain;
       filter: drop-shadow(0 0 8px rgba(255, 122, 26, 0.22));
     }
+    .brand-title {
+      font-family: "Orbitron", Inter, sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #ffffff 0%, #c6d0df 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .brand-title .sub-mark {
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      background: linear-gradient(180deg, #ff9a4d 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
     .pill {
       font-size: 11px;
       font-weight: 600;
@@ -77,32 +102,241 @@
     }
     .pill.ok { color: var(--ok); border-color: rgba(34,197,94,.38); background: rgba(34,197,94,.1); }
     .pill.err { color: var(--err); border-color: rgba(239,68,68,.38); background: rgba(239,68,68,.1); }
+    .status-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-left: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(11, 13, 17, 0.72);
+      border: 1px solid var(--border);
+    }
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      cursor: help;
+      transition: background .2s, box-shadow .2s;
+    }
+    .status-dot.err {
+      background: var(--err);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+    }
+    .status-dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 0.28; transform: scale(0.85); box-shadow: 0 0 3px rgba(255, 122, 26, 0.35); }
+      50% { opacity: 1; transform: scale(1.15); box-shadow: 0 0 11px rgba(255, 122, 26, 0.95); }
+    }
+    .status-dot.loading {
+      background: var(--accent);
+      animation: dotPulse 1.05s ease-in-out infinite;
+    }
+    .status-dot.loading:nth-child(2) { animation-delay: 0.18s; }
+    .status-dot.loading:nth-child(3) { animation-delay: 0.36s; }
     .conn-bar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
+    .conn-icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* Connection Modal Popover */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(8, 10, 14, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .conn-modal {
+      width: 380px;
+      max-width: calc(100vw - 28px);
+      background: var(--panel);
+      border: 1px solid var(--border-hi);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .conn-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .conn-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .conn-field input { width: 100%; padding: 8px 10px; font-size: 12.5px; }
+    .conn-msg { font-size: 11.5px; min-height: 15px; color: var(--muted); }
+    .conn-msg.err { color: #fca5a5; }
+    .conn-msg.ok { color: var(--ok); }
 
-    /* Inputs & Buttons */
+    /* Custom Inputs, Toggle Switches, Dropdowns & Buttons */
     input[type="text"], input[type="password"], input[type="number"], select {
-      background: var(--bg);
+      background: linear-gradient(180deg, #0d0f13 0%, #12151b 100%);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 6px 10px;
       font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
       outline: none;
-      transition: border-color .15s, box-shadow .15s;
+      transition: border-color .15s, box-shadow .15s, background .15s;
     }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+    input:hover:not(:focus) { border-color: var(--border-hi); }
     input:focus, select:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 2px var(--accent-soft);
     }
+    /* Custom Machined Toggle Switch (replaces default OS checkbox) */
     input[type="checkbox"] {
-      accent-color: var(--accent);
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      width: 30px;
+      height: 17px;
+      border-radius: 999px;
+      background: #0d0f13;
+      border: 1px solid var(--border-hi);
       cursor: pointer;
+      flex-shrink: 0;
+      margin: 0;
+      transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
     }
+    input[type="checkbox"]::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #8b94a5;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      transition: transform .18s cubic-bezier(.4, 0, .2, 1), background .18s ease;
+    }
+    input[type="checkbox"]:hover { border-color: #556072; }
+    input[type="checkbox"]:checked {
+      background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%);
+      border-color: var(--accent);
+      box-shadow: 0 0 10px rgba(255, 122, 26, 0.35);
+    }
+    input[type="checkbox"]:checked::after {
+      transform: translateX(13px);
+      background: #ffffff;
+    }
+    /* Custom Select Dropdown (replaces default OS select popup) */
+    select.cselect-native { display: none !important; }
+    .cselect-trigger {
+      width: 48%;
+      min-width: 110px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      background: linear-gradient(180deg, #0d0f13 0%, #12151b 100%);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .cselect-trigger:hover { border-color: var(--border-hi); background: #141820; }
+    .cselect-trigger.open {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .cselect-trigger .cs-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cselect-trigger svg {
+      width: 13px;
+      height: 13px;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform .16s ease, color .15s;
+    }
+    .cselect-trigger.open svg {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+    .cselect-menu {
+      position: fixed;
+      z-index: 9500;
+      min-width: 140px;
+      padding: 4px;
+      border-radius: 9px;
+      background: rgba(18, 21, 27, 0.96);
+      border: 1px solid var(--border-hi);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cselect-menu.open { display: flex; }
+    .cselect-opt {
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      cursor: pointer;
+      transition: background .12s, color .12s;
+    }
+    .cselect-opt:hover { background: rgba(255, 255, 255, 0.06); border-color: transparent; }
+    .cselect-opt.selected {
+      background: var(--accent-soft);
+      color: #ffb178;
+      border-color: rgba(255, 122, 26, 0.3);
+      font-weight: 600;
+    }
+    .cselect-opt svg { width: 13px; height: 13px; color: var(--accent); flex-shrink: 0; }
     button {
       appearance: none;
       background: var(--panel-2);
@@ -179,12 +413,48 @@
       cursor: col-resize;
       background: transparent;
       position: relative;
-      z-index: 15;
+      z-index: 25;
       margin-left: -2px;
       margin-right: -3px;
       transition: background .15s;
     }
     .resizer-v:hover, .resizer-v.active { background: var(--accent); }
+    /* Stylish edge arrow tab on the side of the left menu */
+    .side-tab {
+      position: absolute;
+      top: 50%;
+      left: 2px;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 52px;
+      padding: 0;
+      border-radius: 0 9px 9px 0;
+      border: 1px solid var(--border-hi);
+      border-left: none;
+      background: linear-gradient(180deg, rgba(31, 35, 43, 0.92) 0%, rgba(20, 23, 29, 0.92) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 4px 0 14px rgba(0, 0, 0, 0.42);
+      transition: width .16s ease, color .15s, border-color .15s, background .15s, box-shadow .15s;
+    }
+    .side-tab:hover {
+      width: 22px;
+      color: #fff;
+      border-color: var(--accent);
+      background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .side-tab svg {
+      width: 13px;
+      height: 13px;
+      transition: transform .2s ease;
+    }
+    .side-tab.collapsed svg { transform: rotate(180deg); }
     .resizer-h {
       height: 5px;
       flex: 0 0 5px;
@@ -365,88 +635,186 @@
     }
     .viewport-wrap.void-mode .garage-stage { opacity: 0; }
 
-    /* Architectural Showroom Garage Stage (behind model-viewer) */
+    /* True 3D Architectural Showroom Garage Stage (behind model-viewer) */
     .garage-stage {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      transition: opacity .25s ease;
+      transition: opacity .28s ease;
       overflow: hidden;
+      perspective: 820px;
+      perspective-origin: 50% 48%;
+      background: radial-gradient(ellipse 85% 65% at 50% 42%, #191d25 0%, #0d1015 62%, #07090c 100%);
     }
-    /* Overhead LED softbox light bars */
-    .garage-lights {
+    .garage-room {
       position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(680px, 78%);
-      height: 110px;
-      display: flex;
-      justify-content: center;
-      gap: 28px;
-      padding-top: 18px;
-      opacity: 0.9;
+      inset: -6%;
+      transform-style: preserve-3d;
+      transform: translate3d(var(--cam-x, 0px), var(--cam-y, 0px), 0) rotateX(var(--cam-rx, 0deg)) rotateY(var(--cam-ry, 0deg));
+      will-change: transform;
     }
-    .led-bar {
-      height: 3px;
-      flex: 1;
-      border-radius: 99px;
-      background: linear-gradient(90deg, transparent 0%, rgba(235, 242, 255, 0.85) 20%, #ffffff 50%, rgba(235, 242, 255, 0.85) 80%, transparent 100%);
+    /* Back architectural fluted concrete wall */
+    .g-wall-back {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 8%;
+      bottom: 24%;
+      transform: translateZ(-360px) scale(1.45);
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 46%, rgba(255, 255, 255, 0.055) 0%, transparent 70%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.022) 0px,
+          rgba(255, 255, 255, 0.022) 2px,
+          transparent 2px,
+          transparent 44px,
+          rgba(0, 0, 0, 0.28) 44px,
+          rgba(0, 0, 0, 0.28) 48px
+        ),
+        linear-gradient(180deg, #1b2029 0%, #13171e 55%, #0c0e13 100%);
+      border-bottom: 1px solid rgba(255, 122, 26, 0.38);
       box-shadow:
-        0 0 18px rgba(255, 255, 255, 0.45),
-        0 8px 46px rgba(220, 232, 255, 0.22);
+        0 8px 34px rgba(255, 122, 26, 0.16),
+        inset 0 -30px 60px rgba(0, 0, 0, 0.55);
     }
-    /* Subtle back architectural wall panels */
-    .garage-wall {
+    /* Back wall recessed horizon cove light */
+    .g-wall-back::after {
+      content: "";
       position: absolute;
-      inset: 0 0 38% 0;
+      left: 14%;
+      right: 14%;
+      bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 122, 26, 0.85) 20%, #ffa257 50%, rgba(255, 122, 26, 0.85) 80%, transparent 100%);
+      box-shadow: 0 0 18px rgba(255, 122, 26, 0.55), 0 0 42px rgba(255, 122, 26, 0.25);
+    }
+    /* 3D Angled Left & Right Showroom Walls */
+    .g-wall-side {
+      position: absolute;
+      top: 4%;
+      bottom: 20%;
+      width: 44%;
       background:
         repeating-linear-gradient(
           90deg,
           transparent 0px,
-          transparent 118px,
-          rgba(255, 255, 255, 0.025) 118px,
-          rgba(255, 255, 255, 0.025) 120px
-        );
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 75%, transparent 100%);
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.9) 75%, transparent 100%);
+          transparent 66px,
+          rgba(255, 255, 255, 0.04) 66px,
+          rgba(255, 255, 255, 0.04) 68px,
+          rgba(0, 0, 0, 0.45) 68px,
+          rgba(0, 0, 0, 0.45) 82px
+        ),
+        linear-gradient(180deg, #171b23 0%, #101319 65%, #0a0c10 100%);
+      border-bottom: 2px solid rgba(255, 122, 26, 0.45);
+      box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.7);
     }
-    /* Perspective concrete showroom floor + subtle grid */
-    .garage-floor-wrap {
+    .g-wall-left {
+      left: -6%;
+      transform-origin: left center;
+      transform: translateZ(-40px) rotateY(64deg);
+    }
+    .g-wall-right {
+      right: -6%;
+      transform-origin: right center;
+      transform: translateZ(-40px) rotateY(-64deg);
+    }
+    /* 3D Perspective Overhead Ceiling with Recessed LED Softbox Bays */
+    .g-ceiling {
       position: absolute;
-      left: -25%;
-      right: -25%;
-      bottom: -14%;
-      height: 58%;
-      perspective: 460px;
-      overflow: hidden;
-    }
-    .garage-floor {
-      width: 100%;
-      height: 100%;
-      transform: rotateX(68deg);
+      left: -8%;
+      right: -8%;
+      top: -12%;
+      height: 46%;
       transform-origin: center top;
-      background-color: #12151b;
-      background-image:
-        radial-gradient(ellipse 46% 52% at 50% 42%, rgba(255, 255, 255, 0.075) 0%, rgba(255, 122, 26, 0.03) 45%, transparent 72%),
-        linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-      background-size: 100% 100%, 64px 64px, 64px 64px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.9) 24%, rgba(0,0,0,1) 80%);
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.9) 24%, rgba(0,0,0,1) 80%);
+      transform: rotateX(-72deg) translateZ(10px);
+      background:
+        radial-gradient(ellipse 60% 60% at 50% 45%, rgba(255, 255, 255, 0.06) 0%, transparent 72%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        #0e1116;
+      background-size: 100% 100%, 72px 72px, 72px 72px, 100% 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      padding-top: 26px;
     }
-    .garage-turntable {
+    .led-row {
+      width: 64%;
+      display: flex;
+      gap: 36px;
+      justify-content: center;
+    }
+    .led-panel {
+      height: 16px;
+      flex: 1;
+      border-radius: 99px;
+      background: linear-gradient(90deg, rgba(220,235,255,0.6) 0%, #ffffff 50%, rgba(220,235,255,0.6) 100%);
+      box-shadow:
+        0 0 24px rgba(255, 255, 255, 0.75),
+        0 0 70px rgba(210, 228, 255, 0.35);
+    }
+    .led-panel.warm {
+      height: 6px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 146, 66, 0.9) 25%, #ffd2ad 50%, rgba(255, 146, 66, 0.9) 75%, transparent 100%);
+      box-shadow: 0 0 24px rgba(255, 122, 26, 0.55);
+    }
+    /* Volumetric Overhead Spotlight Haze */
+    .g-beam {
       position: absolute;
       left: 50%;
-      bottom: 11%;
+      top: 0;
       transform: translateX(-50%);
-      width: min(520px, 62%);
-      height: 76px;
+      width: min(760px, 88%);
+      height: 78%;
+      background: radial-gradient(ellipse 52% 65% at 50% 8%, rgba(225, 238, 255, 0.09) 0%, rgba(255, 122, 26, 0.025) 42%, transparent 72%);
+      mix-blend-mode: screen;
+    }
+    /* 3D Perspective Concrete Showroom Floor + Glossy Specular Reflection */
+    .g-floor {
+      position: absolute;
+      left: -26%;
+      right: -26%;
+      bottom: -22%;
+      height: 66%;
+      transform-origin: center top;
+      transform: rotateX(74deg) translateZ(-20px);
+      background-color: #101319;
+      background-image:
+        radial-gradient(ellipse 36% 42% at 50% 34%, rgba(255, 255, 255, 0.11) 0%, rgba(255, 122, 26, 0.05) 38%, transparent 70%),
+        linear-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(10, 12, 16, 0.85) 0%, rgba(16, 19, 25, 0.25) 32%, rgba(9, 11, 15, 0.92) 100%);
+      background-size: 100% 100%, 76px 76px, 76px 76px, 100% 100%;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    /* 3D Machined Showroom Turntable Plinth */
+    .g-plinth {
+      position: absolute;
+      left: 50%;
+      bottom: 8%;
+      transform: translateX(-50%) rotateX(74deg);
+      width: min(560px, 66%);
+      height: min(560px, 66%);
+      max-height: 430px;
       border-radius: 50%;
-      border: 1px solid rgba(255, 122, 26, 0.16);
-      background: radial-gradient(ellipse at center, rgba(255, 122, 26, 0.06) 0%, transparent 70%);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.45) inset;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(14, 17, 22, 0.95) 0%, rgba(24, 28, 36, 0.92) 56%, rgba(45, 52, 64, 0.55) 68%, transparent 71%);
+      box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.1),
+        0 0 0 5px rgba(14, 17, 22, 0.85),
+        0 0 0 7px rgba(255, 122, 26, 0.42),
+        0 0 44px rgba(255, 122, 26, 0.22),
+        inset 0 0 48px rgba(0, 0, 0, 0.78);
+    }
+    .g-plinth::after {
+      content: "";
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.12);
     }
 
     model-viewer {
@@ -634,7 +1002,7 @@
     .tab-pane.active { display: block; }
     pre.logs {
       margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
       line-height: 1.48;
       color: #c7d1e0;
@@ -685,7 +1053,31 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .lib-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .lib-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      height: 15px;
+      display: flex;
+      align-items: center;
+    }
+    .lib-prog {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .lib-prog > div {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent) 0%, #ffa24c 100%);
+      transition: width .3s ease;
+    }
+    .lib-item.loading {
+      cursor: default;
+      border-color: rgba(255, 122, 26, 0.35);
+    }
     .progress-bar {
       width: 100%;
       height: 5px;
@@ -710,22 +1102,23 @@
 <body>
   <header>
     <div class="brand">
-      <button id="btnToggleSidebar" class="mini-btn" title="Toggle Left Panel" aria-label="Toggle Left Panel">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2"/>
-          <line x1="9" y1="3" x2="9" y2="21"/>
-        </svg>
-      </button>
       <img src="/assets/logo.png" alt="Img-3D Studio" class="brand-logo" />
-      <span>Img-3D Studio</span>
-      <span id="gpuPill" class="pill">Not Connected</span>
-      <span id="engHy" class="pill" style="display:none;">HY3D 2.1</span>
-      <span id="engTr" class="pill" style="display:none;">TRELLIS.2</span>
+      <span class="brand-title">IMG-3D <span class="sub-mark">STUDIO</span></span>
+      <div class="status-dots" aria-label="Colab Worker Status">
+        <span id="dotGpu" class="status-dot err" data-tip="GPU: Not connected"></span>
+        <span id="dotHy" class="status-dot err" data-tip="Hunyuan3D 2.1: Not connected"></span>
+        <span id="dotTr" class="status-dot err" data-tip="TRELLIS.2-4B: Not connected"></span>
+      </div>
     </div>
     <div class="conn-bar">
-      <input id="workerUrl" type="text" placeholder="https://xxxx.trycloudflare.com" style="width:230px;" />
-      <input id="workerToken" type="password" placeholder="Session Token" style="width:150px;" />
-      <button id="btnConnect" class="primary">Connect</button>
+      <button id="btnOpenConn" class="primary conn-icon-btn" title="Connect to Colab GPU Worker" aria-label="Connect to Colab GPU Worker">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22v-5"/>
+          <path d="M9 8V2"/>
+          <path d="M15 8V2"/>
+          <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -733,7 +1126,7 @@
     <aside id="leftSidebar">
       <div class="side-sec">
         <div class="section-title">
-          <span>1. Reference</span>
+          <span>Reference</span>
           <span class="info-dot" data-tip="Upload a clean studio PNG/JPG or a 4-view turnaround sheet with a neutral background.">i</span>
         </div>
         <div id="dropzone" class="dropzone">
@@ -770,7 +1163,7 @@
       </div>
 
       <div class="side-sec">
-        <div class="section-title"><span>2. Pipeline</span></div>
+        <div class="section-title"><span>Pipeline</span></div>
         <div class="pipe-cards">
           <div class="pipe-card active" data-pipe="hy3d_full">
             <span class="title">Hunyuan3D-2mv + Paint 2.1</span>
@@ -795,7 +1188,7 @@
       </div>
 
       <div class="side-sec">
-        <div class="section-title"><span>3. Parameters</span></div>
+        <div class="section-title"><span>Parameters</span></div>
         <div id="hyShapeOpts">
           <div class="row">
             <span class="lbl">Shape Model <span class="info-dot" data-tip="Standard (30 steps) gives highest quality; Fast/Turbo trade detail for speed.">i</span></span>
@@ -898,21 +1291,35 @@
       </div>
     </aside>
 
-    <div id="sideResizer" class="resizer-v" title="Drag to resize sidebar (double-click to toggle)"></div>
+    <div id="sideResizer" class="resizer-v" title="Drag to resize sidebar (double-click to toggle)">
+      <button id="btnToggleSidebar" class="side-tab" title="Collapse / Expand Sidebar" aria-label="Toggle Left Panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+    </div>
 
     <section class="workspace">
       <div id="viewportWrap" class="viewport-wrap">
-        <!-- Showroom Garage Stage -->
+        <!-- True 3D Showroom Garage Stage -->
         <div class="garage-stage" aria-hidden="true">
-          <div class="garage-wall"></div>
-          <div class="garage-lights">
-            <div class="led-bar"></div>
-            <div class="led-bar"></div>
+          <div id="garageRoom" class="garage-room">
+            <div class="g-wall-back"></div>
+            <div class="g-wall-side g-wall-left"></div>
+            <div class="g-wall-side g-wall-right"></div>
+            <div class="g-ceiling">
+              <div class="led-row">
+                <div class="led-panel"></div>
+                <div class="led-panel"></div>
+              </div>
+              <div class="led-row" style="width:46%;">
+                <div class="led-panel warm"></div>
+              </div>
+            </div>
+            <div class="g-floor"></div>
+            <div class="g-plinth"></div>
           </div>
-          <div class="garage-floor-wrap">
-            <div class="garage-floor"></div>
-          </div>
-          <div class="garage-turntable"></div>
+          <div class="g-beam"></div>
         </div>
 
         <model-viewer
@@ -1025,7 +1432,34 @@
     </section>
   </main>
 
+  <div id="connModal" class="modal-backdrop">
+    <form id="connForm" class="conn-modal">
+      <div class="conn-modal-head">
+        <span>Connect to Colab GPU Worker</span>
+        <button id="btnCloseConn" type="button" class="mini-btn" aria-label="Close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <label class="conn-field">
+        <span>Worker URL</span>
+        <input id="workerUrl" type="text" placeholder="https://xxxx.trycloudflare.com" autocomplete="off" />
+      </label>
+      <label class="conn-field">
+        <span>Session Token</span>
+        <input id="workerToken" type="password" placeholder="Paste session token from Step 2" autocomplete="off" />
+      </label>
+      <div id="connMsg" class="conn-msg"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="btnCancelConn" type="button">Cancel</button>
+        <button id="btnConnect" type="submit" class="primary">Connect</button>
+      </div>
+    </form>
+  </div>
+
   <div id="floatingTip"></div>
+  <div id="cselectMenu" class="cselect-menu"></div>
 
   <script>
     const $ = (id) => document.getElementById(id);
@@ -1126,13 +1560,46 @@
       }
     }
 
-    async function connectColab() {
+    function setDotsState(state, tips) {
+      const ids = ["dotGpu", "dotHy", "dotTr"];
+      ids.forEach((id, i) => {
+        const el = $(id);
+        el.className = `status-dot ${Array.isArray(state) ? state[i] : state}`;
+        if (tips && tips[i]) el.setAttribute("data-tip", tips[i]);
+      });
+    }
+
+    function openConnModal() {
+      $("connMsg").textContent = "";
+      $("connMsg").className = "conn-msg";
+      $("connModal").classList.add("open");
+      setTimeout(() => $("workerUrl").focus(), 40);
+    }
+    function closeConnModal() {
+      $("connModal").classList.remove("open");
+    }
+    $("btnOpenConn").addEventListener("click", openConnModal);
+    $("btnCloseConn").addEventListener("click", closeConnModal);
+    $("btnCancelConn").addEventListener("click", closeConnModal);
+    $("connModal").addEventListener("click", (e) => {
+      if (e.target === $("connModal")) closeConnModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("connModal").classList.contains("open")) closeConnModal();
+    });
+
+    async function connectColab(autoClose = true) {
       const url = $("workerUrl").value.trim();
       const token = $("workerToken").value.trim();
-      if (!url || !token) return;
+      if (!url || !token) {
+        $("connMsg").textContent = "Enter both Worker URL and Session Token.";
+        $("connMsg").className = "conn-msg err";
+        return;
+      }
       $("btnConnect").disabled = true;
-      $("gpuPill").textContent = "Connecting...";
-      $("gpuPill").className = "pill";
+      $("connMsg").textContent = "Connecting to Colab GPU...";
+      $("connMsg").className = "conn-msg";
+      setDotsState("loading", ["GPU: Connecting...", "Hunyuan3D 2.1: Connecting...", "TRELLIS.2-4B: Connecting..."]);
       try {
         const res = await fetch("/api/colab/connect", {
           method: "POST",
@@ -1144,24 +1611,35 @@
         localStorage.setItem("img3d_worker_url", url);
         localStorage.setItem("img3d_worker_token", token);
         isConnected = true;
-        $("gpuPill").textContent = `${data.gpu_name} · ${data.vram}`;
-        $("gpuPill").className = "pill ok";
-        $("engHy").style.display = "inline-block";
-        $("engHy").className = data.engines?.hy3d ? "pill ok" : "pill err";
-        $("engTr").style.display = "inline-block";
-        $("engTr").className = data.engines?.trellis2 ? "pill ok" : "pill err";
+        const hyOk = Boolean(data.engines?.hy3d);
+        const trOk = Boolean(data.engines?.trellis2);
+        setDotsState(
+          ["ok", hyOk ? "ok" : "err", trOk ? "ok" : "err"],
+          [
+            `GPU: ${data.gpu_name} · ${data.vram}`,
+            `Hunyuan3D 2.1: ${hyOk ? "Ready" : "Not Installed"}`,
+            `TRELLIS.2-4B: ${trOk ? "Ready" : "Not Installed"}`,
+          ]
+        );
+        $("connMsg").textContent = `Connected (${data.gpu_name})`;
+        $("connMsg").className = "conn-msg ok";
         $("logsPre").textContent = `Connected to ${url} (${data.gpu_name}). Ready to generate.`;
+        if (autoClose) setTimeout(closeConnModal, 350);
       } catch (err) {
         isConnected = false;
-        $("gpuPill").textContent = "Connection Failed";
-        $("gpuPill").className = "pill err";
+        setDotsState("err", ["GPU: Connection failed", "Hunyuan3D 2.1: Offline", "TRELLIS.2-4B: Offline"]);
+        $("connMsg").textContent = err.message;
+        $("connMsg").className = "conn-msg err";
         $("logsPre").textContent = `Connection error: ${err.message}`;
       } finally {
         $("btnConnect").disabled = false;
         updateGenButton();
       }
     }
-    $("btnConnect").addEventListener("click", connectColab);
+    $("connForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      connectColab(true);
+    });
 
     function loadModelInViewport(glbName, zipName, previewPng) {
       if (glbName) {
@@ -1198,9 +1676,26 @@
       }
       for (const item of items) {
         const div = document.createElement("div");
+        if (item.downloading) {
+          const pct = Math.max(4, Math.min(100, Number(item.download_pct || 0)));
+          div.className = "lib-item loading";
+          div.innerHTML = `
+            <div style="min-width:0;flex:1;">
+              <div class="lib-name" title="${item.glb_name}">${item.glb_name}</div>
+              <div class="lib-meta" title="Downloading (${pct}%)">
+                <div class="lib-prog"><div style="width:${pct}%"></div></div>
+              </div>
+            </div>
+            <div class="lib-actions">
+              <span class="pill" style="color:var(--accent);border-color:rgba(255,122,26,.4);">${pct}%</span>
+            </div>
+          `;
+          grid.appendChild(div);
+          continue;
+        }
         div.className = "lib-item";
         div.innerHTML = `
-          <div style="min-width:0;">
+          <div style="min-width:0;flex:1;">
             <div class="lib-name" title="${item.glb_name}">${item.glb_name}</div>
             <div class="lib-meta">${item.size_mb} MB${item.obj_zip_name ? " · +OBJ" : ""}</div>
           </div>
@@ -1315,6 +1810,10 @@
       $("logsPre").textContent = (j.logs || []).join("\n");
       $("logsPre").parentElement.scrollTop = $("logsPre").parentElement.scrollHeight;
 
+      if (j.status === "downloading") {
+        refreshLibrary();
+      }
+
       if (j.status === "done" || j.status === "error") {
         clearInterval(pollTimer);
         pollTimer = null;
@@ -1323,8 +1822,8 @@
         updateGenButton();
         if (j.status === "done" && j.outputs) {
           loadModelInViewport(j.outputs.glb_name, j.outputs.obj_zip_name, j.outputs.preview_png_name);
-          refreshLibrary();
         }
+        refreshLibrary();
       }
     }
 
@@ -1349,6 +1848,23 @@
       const isVoid = vp.classList.toggle("void-mode");
       $("btnGarage").classList.toggle("active", !isVoid);
       $("btnGarage").setAttribute("data-tip", isVoid ? "Showroom Garage: OFF" : "Showroom Garage: ON");
+    });
+
+    // Live 3D Showroom Camera Parallax synced to <model-viewer> orbit
+    const garageRoom = $("garageRoom");
+    $("mv").addEventListener("camera-change", () => {
+      const mv = $("mv");
+      if (!mv.getCameraOrbit) return;
+      const orb = mv.getCameraOrbit();
+      // Subtle 3D room parallax as you orbit/tilt the camera
+      const rx = Math.max(-7, Math.min(7, (1.32 - orb.phi) * 14));
+      const ry = Math.sin(orb.theta) * 6.5;
+      const tx = -Math.sin(orb.theta) * 18;
+      const ty = Math.max(-16, Math.min(16, (1.32 - orb.phi) * 28));
+      garageRoom.style.setProperty("--cam-rx", `${rx.toFixed(2)}deg`);
+      garageRoom.style.setProperty("--cam-ry", `${ry.toFixed(2)}deg`);
+      garageRoom.style.setProperty("--cam-x", `${tx.toFixed(1)}px`);
+      garageRoom.style.setProperty("--cam-y", `${ty.toFixed(1)}px`);
     });
 
     let savedMaterials = null;
@@ -1423,9 +1939,88 @@
       connectColab();
     }
 
-    // Fixed floating tooltips for (i) info icons (zero sidebar scroll/shift)
+    // Custom styled dropdowns replacing native OS <select> menus
+    const csMenu = $("cselectMenu");
+    let activeSelect = null;
+    let activeTrigger = null;
+
+    function closeCustomSelect() {
+      csMenu.classList.remove("open");
+      if (activeTrigger) activeTrigger.classList.remove("open");
+      activeSelect = null;
+      activeTrigger = null;
+    }
+
+    document.querySelectorAll("select").forEach((sel) => {
+      sel.classList.add("cselect-native");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cselect-trigger";
+      const lbl = document.createElement("span");
+      lbl.className = "cs-label";
+      const syncLabel = () => {
+        const opt = sel.options[sel.selectedIndex];
+        lbl.textContent = opt ? opt.textContent : "";
+      };
+      syncLabel();
+      btn.appendChild(lbl);
+      btn.insertAdjacentHTML(
+        "beforeend",
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>'
+      );
+      sel.parentNode.insertBefore(btn, sel.nextSibling);
+      sel.addEventListener("change", syncLabel);
+
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (activeSelect === sel && csMenu.classList.contains("open")) {
+          closeCustomSelect();
+          return;
+        }
+        closeCustomSelect();
+        activeSelect = sel;
+        activeTrigger = btn;
+        btn.classList.add("open");
+        csMenu.innerHTML = "";
+        Array.from(sel.options).forEach((opt) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          const isSel = opt.value === sel.value;
+          item.className = `cselect-opt${isSel ? " selected" : ""}`;
+          item.innerHTML = `<span>${opt.textContent}</span>${
+            isSel
+              ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+              : ""
+          }`;
+          item.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            sel.value = opt.value;
+            syncLabel();
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+            closeCustomSelect();
+          });
+          csMenu.appendChild(item);
+        });
+        const r = btn.getBoundingClientRect();
+        csMenu.style.width = `${Math.max(r.width, 148)}px`;
+        csMenu.classList.add("open");
+        const mh = csMenu.offsetHeight;
+        const spaceBelow = window.innerHeight - r.bottom - 10;
+        const top = spaceBelow >= mh ? r.bottom + 5 : Math.max(8, r.top - mh - 5);
+        csMenu.style.left = `${Math.min(window.innerWidth - csMenu.offsetWidth - 8, r.left)}px`;
+        csMenu.style.top = `${top}px`;
+      });
+    });
+
+    document.addEventListener("click", closeCustomSelect);
+    window.addEventListener("resize", closeCustomSelect);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeCustomSelect();
+    });
+
+    // Fixed floating tooltips for (i) info icons & status dots
     const tipEl = $("floatingTip");
-    document.querySelectorAll(".info-dot").forEach((dot) => {
+    document.querySelectorAll(".info-dot, .status-dot").forEach((dot) => {
       dot.addEventListener("mouseenter", () => {
         const text = dot.getAttribute("data-tip");
         if (!text) return;
@@ -1457,13 +2052,18 @@
     if (savedDockH >= 90 && savedDockH <= 560) mainLayout.style.setProperty("--dock-h", `${savedDockH}px`);
 
     function toggleSidebar() {
-      leftSidebar.classList.toggle("collapsed");
+      const collapsed = leftSidebar.classList.toggle("collapsed");
+      $("btnToggleSidebar").classList.toggle("collapsed", collapsed);
     }
     function toggleDock() {
       const collapsed = bottomDock.classList.toggle("collapsed");
       $("dockChev").style.transform = collapsed ? "rotate(180deg)" : "";
     }
-    $("btnToggleSidebar").addEventListener("click", toggleSidebar);
+    $("btnToggleSidebar").addEventListener("mousedown", (e) => e.stopPropagation());
+    $("btnToggleSidebar").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleSidebar();
+    });
     sideResizer.addEventListener("dblclick", toggleSidebar);
     $("btnToggleDock").addEventListener("click", toggleDock);
     dockResizer.addEventListener("dblclick", toggleDock);
@@ -1471,7 +2071,10 @@
     // Drag left sidebar width
     sideResizer.addEventListener("mousedown", (e) => {
       e.preventDefault();
-      if (leftSidebar.classList.contains("collapsed")) leftSidebar.classList.remove("collapsed");
+      if (leftSidebar.classList.contains("collapsed")) {
+        leftSidebar.classList.remove("collapsed");
+        $("btnToggleSidebar").classList.remove("collapsed");
+      }
       leftSidebar.classList.add("resizing");
       sideResizer.classList.add("active");
       const onMove = (ev) => {

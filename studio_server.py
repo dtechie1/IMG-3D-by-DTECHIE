@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -66,49 +67,85 @@ async def _poll_colab_job(job_id: str, worker_url: str, token: str) -> None:
                     await asyncio.sleep(3.0)
                     continue
 
-                job["status"] = data["status"]
                 job["stage"] = data["stage"]
                 job["progress"] = data["progress"]
                 job["logs"].extend(data.get("logs", []))
                 offset = data.get("next_offset", offset)
                 job["error"] = data.get("error")
 
-                if data["status"] in ("done", "error"):
-                    if data["status"] == "done":
-                        job["stage"] = "Downloading outputs to local disk..."
-                        outs = data.get("outputs", {})
-                        saved: dict[str, str | None] = {"glb_name": None, "obj_zip_name": None, "preview_png_name": None}
-                        for key in ("glb_name", "obj_zip_name", "preview_png_name"):
-                            fname = outs.get(key)
-                            if not fname:
-                                continue
-                            safe_name = Path(fname).name
-                            dest = OUTPUTS_DIR / safe_name
-                            last_err: Exception | None = None
-                            for attempt in range(1, 4):
-                                try:
-                                    async with client.stream("GET", f"{worker_url}/api/jobs/{job_id}/files/{safe_name}", headers=headers) as fresp:
-                                        fresp.raise_for_status()
-                                        with dest.open("wb") as fh:
-                                            async for chunk in fresp.aiter_bytes(chunk_size=262144):
-                                                fh.write(chunk)
-                                    last_err = None
-                                    break
-                                except Exception as exc:
-                                    last_err = exc
-                                    job["logs"].append(f"[Local] Download retry ({attempt}/3) for {safe_name}: {type(exc).__name__}: {exc}")
-                                    await asyncio.sleep(3.0)
-                            if last_err is not None:
-                                raise last_err
-                            saved[key] = safe_name
-                        job["outputs"] = saved
-                        job["stage"] = "Saved to outputs/"
-                        job["logs"].append(f"[Local] Saved outputs to {OUTPUTS_DIR}")
+                if data["status"] == "error":
+                    job["status"] = "error"
+                    job["downloading"] = None
                     break
 
+                if data["status"] == "done":
+                    outs = data.get("outputs", {})
+                    glb_raw = outs.get("glb_name")
+                    glb_safe = Path(glb_raw).name if glb_raw else "model.glb"
+                    job["status"] = "downloading"
+                    job["stage"] = "Downloading outputs to local disk..."
+                    job["progress"] = 90
+                    job["downloading"] = {"glb_name": glb_safe, "percent": 2}
+
+                    file_keys = [k for k in ("glb_name", "obj_zip_name", "preview_png_name") if outs.get(k)]
+                    total_files = max(1, len(file_keys))
+                    saved: dict[str, str | None] = {"glb_name": None, "obj_zip_name": None, "preview_png_name": None}
+
+                    for idx, key in enumerate(file_keys):
+                        safe_name = Path(outs[key]).name
+                        dest = OUTPUTS_DIR / safe_name
+                        part = dest.with_suffix(dest.suffix + ".part")
+                        base_pct = int((idx / total_files) * 100)
+                        span_pct = int((1 / total_files) * 100)
+                        last_err: Exception | None = None
+
+                        for attempt in range(1, 4):
+                            try:
+                                async with client.stream("GET", f"{worker_url}/api/jobs/{job_id}/files/{safe_name}", headers=headers) as fresp:
+                                    fresp.raise_for_status()
+                                    cl_hdr = fresp.headers.get("content-length")
+                                    expected = int(cl_hdr) if cl_hdr and cl_hdr.isdigit() else 0
+                                    got = 0
+                                    with part.open("wb") as fh:
+                                        async for chunk in fresp.aiter_bytes(chunk_size=131072):
+                                            fh.write(chunk)
+                                            got += len(chunk)
+                                            if expected > 0:
+                                                frac = min(1.0, got / expected)
+                                                job["downloading"]["percent"] = max(2, min(99, base_pct + int(frac * span_pct)))
+                                if expected > 0 and got != expected:
+                                    raise IOError(f"Truncated download for {safe_name}: got {got} of {expected} bytes")
+                                if safe_name.lower().endswith(".zip"):
+                                    with zipfile.ZipFile(part) as zf:
+                                        if zf.testzip() is not None:
+                                            raise zipfile.BadZipFile(f"Corrupt zip entry in {safe_name}")
+                                part.replace(dest)
+                                job["downloading"]["percent"] = min(99, base_pct + span_pct)
+                                last_err = None
+                                break
+                            except Exception as exc:
+                                last_err = exc
+                                if part.exists():
+                                    part.unlink(missing_ok=True)
+                                job["logs"].append(f"[Local] Download retry ({attempt}/3) for {safe_name}: {type(exc).__name__}: {exc}")
+                                await asyncio.sleep(3.0)
+                        if last_err is not None:
+                            raise last_err
+                        saved[key] = safe_name
+
+                    job["outputs"] = saved
+                    job["downloading"] = None
+                    job["progress"] = 100
+                    job["stage"] = "Saved to outputs/"
+                    job["status"] = "done"
+                    job["logs"].append(f"[Local] Saved outputs to {OUTPUTS_DIR}")
+                    break
+
+                job["status"] = data["status"]
                 await asyncio.sleep(2.0)
     except Exception as exc:
         err_msg = f"{type(exc).__name__}: {exc}".strip(": ")
+        job["downloading"] = None
         job["status"] = "error"
         job["error"] = err_msg
         job["logs"].append(f"[Local] Poll/download error: {err_msg}")
@@ -220,9 +257,26 @@ async def cancel_job(job_id: str) -> dict[str, Any]:
 
 @app.get("/api/library")
 def get_library() -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    downloading_names: set[str] = set()
+    for j in LOCAL_JOBS.values():
+        dl = j.get("downloading")
+        if j.get("status") == "downloading" and dl and dl.get("glb_name"):
+            gname = dl["glb_name"]
+            downloading_names.add(gname)
+            items.append({
+                "glb_name": gname,
+                "obj_zip_name": None,
+                "preview_png_name": None,
+                "size_mb": 0,
+                "mtime": 0,
+                "downloading": True,
+                "download_pct": int(dl.get("percent", 5)),
+            })
     glbs = sorted(OUTPUTS_DIR.glob("*.glb"), key=lambda p: p.stat().st_mtime, reverse=True)
-    items = []
     for g in glbs:
+        if g.name in downloading_names:
+            continue
         stem = g.stem
         base = stem[:-9] if stem.endswith("_textured") else stem[:-9] if stem.endswith("_trellis2") else stem
         zip_p = OUTPUTS_DIR / f"{base}_textured_obj.zip"
@@ -235,6 +289,7 @@ def get_library() -> list[dict[str, Any]]:
             "preview_png_name": prev_p.name if prev_p.is_file() else None,
             "size_mb": round(g.stat().st_size / (1024 * 1024), 2),
             "mtime": int(g.stat().st_mtime),
+            "downloading": False,
         })
     return items
 
