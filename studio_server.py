@@ -22,11 +22,15 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
 from pydantic import BaseModel
 
+from fbx_export import convert_glb_to_fbx
+
 ROOT_DIR = Path(__file__).resolve().parent
 OUTPUTS_DIR = ROOT_DIR / "outputs"
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 THUMBS_DIR = OUTPUTS_DIR / ".thumbs"
 THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+FBX_DIR = OUTPUTS_DIR / ".fbx"
+FBX_DIR.mkdir(parents=True, exist_ok=True)
 ASSETS_DIR = ROOT_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 STUDIO_HTML = ROOT_DIR / "studio.html"
@@ -434,6 +438,25 @@ def save_library_thumb(glb_name: str, body: ThumbUpload) -> dict[str, bool]:
     return {"ok": True}
 
 
+@app.get("/api/library/{glb_name}/fbx")
+def get_library_fbx(glb_name: str) -> FileResponse:
+    safe = Path(glb_name).name
+    glb_path = OUTPUTS_DIR / safe
+    if not glb_path.is_file() or glb_path.suffix.lower() != ".glb":
+        raise HTTPException(status_code=404, detail="Model not found")
+    fbx_path = FBX_DIR / f"{glb_path.stem}.fbx"
+    if not fbx_path.is_file() or fbx_path.stat().st_mtime < glb_path.stat().st_mtime:
+        try:
+            convert_glb_to_fbx(glb_path, fbx_path)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"FBX conversion failed: {e}") from e
+    return FileResponse(
+        str(fbx_path),
+        media_type="application/octet-stream",
+        filename=f"{glb_path.stem}.fbx",
+    )
+
+
 @app.delete("/api/library/{glb_name}")
 def delete_library_item(glb_name: str) -> dict[str, Any]:
     safe = Path(glb_name).name
@@ -450,6 +473,7 @@ def delete_library_item(glb_name: str) -> dict[str, Any]:
         OUTPUTS_DIR / f"{base}_preview_pbr.png",
         OUTPUTS_DIR / f"{base}.obj",
         THUMBS_DIR / f"{safe}.png",
+        FBX_DIR / f"{stem}.fbx",
     ):
         if candidate.is_file():
             candidate.unlink()

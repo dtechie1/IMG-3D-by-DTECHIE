@@ -1257,6 +1257,13 @@
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
           </a>
+          <a id="dlFbx" class="icon-btn" style="display:none;" data-tip="Download .FBX (Blender / Unity / Unreal)" aria-label="Download FBX">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <text x="12" y="17.2" text-anchor="middle" font-size="6.2" font-weight="700" font-family="sans-serif" fill="currentColor" stroke="none">FBX</text>
+            </svg>
+          </a>
           <a id="dlZip" class="icon-btn" style="display:none;" data-tip="Download .OBJ ZIP" aria-label="Download OBJ ZIP">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
@@ -1502,6 +1509,9 @@
         $("dlGlb").href = `/outputs/${encodeURIComponent(glbName)}`;
         $("dlGlb").download = glbName;
         $("dlGlb").style.display = "inline-flex";
+        $("dlFbx").href = `/api/library/${encodeURIComponent(glbName)}/fbx`;
+        $("dlFbx").download = `${glbName.replace(/\.glb$/i, "")}.fbx`;
+        $("dlFbx").style.display = "inline-flex";
         updateGenButton();
         document.querySelectorAll(".lib-item").forEach((el) => {
           el.classList.toggle("active-card", el.dataset.glb === glbName);
@@ -1585,6 +1595,7 @@
               $("mv").removeAttribute("src");
               $("emptyVp").style.display = "flex";
               $("dlGlb").style.display = "none";
+              $("dlFbx").style.display = "none";
               $("dlZip").style.display = "none";
               updateGenButton();
             }
